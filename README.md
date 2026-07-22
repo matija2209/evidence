@@ -764,3 +764,96 @@ Use this simple mental model:
 * **I buy services from EU VAT businesses**: calculate Slovenian DDV, report in DDV-O 32a plus VAT field, enter in KIR and KPR, pay DDV, usually no deduction.
 * **I sell domestically in Slovenia as an atypical payer under the exemption**: no Slovenian DDV, not an EU field 12 transaction.
 * **I cannot find the customer VAT ID**: do not guess, ask the customer, verify it, and only then treat as EU B2B reverse charge.
+
+## Slovenian VAT treatment for Booking.com and Airbnb fees
+
+The taxpayer is **atypically identified for Slovenian VAT** for receiving services from foreign EU suppliers.
+
+This means:
+
+* Accommodation invoices issued to guests do not include VAT.
+* Input VAT cannot be deducted.
+* 22% Slovenian VAT must be self-assessed on Booking.com and Airbnb platform fees.
+* Each official platform invoice creates one separate VAT-ledger row.
+* EU platform-service VAT is entered in KIR field **P18**.
+* `OBRAVNAVA` is `1` for an ordinary current VAT calculation.
+* The corresponding DDV-O fields are:
+
+  * **32a:** net value of received EU services.
+  * **23a:** self-assessed VAT at 22%.
+
+### June 2026 document set
+
+| Platform document              | Taxable base | Supplier VAT | Reverse-charge VAT |
+| ------------------------------ | -----------: | -----------: | -----------------: |
+| Booking 1657356080             |      €226.35 |        €0.00 |             €49.80 |
+| Airbnb AIUC-71070125-SI-106937 |       €15.07 |        €3.32 |              €3.32 |
+| Airbnb AIUC-93829673-SI-152703 |        €3.96 |        €0.87 |              €0.87 |
+| **Total**                      |  **€245.38** |    **€4.19** |         **€53.99** |
+
+DDV-O values rounded to whole euros:
+
+* **Field 32a: €245**
+* **Field 23a: €54**
+* **Deductible VAT: €0**
+* **VAT payable to Slovenia: €54**
+
+### Airbnb VAT ID
+
+The older Airbnb invoices contain Slovenian supplier VAT because the host VAT ID was not present on the Airbnb account.
+
+After Airbnb verifies `SI97182052`:
+
+* Airbnb should stop charging VAT on future platform-service invoices.
+* The host continues self-assessing 22% Slovenian VAT on the net Airbnb fee.
+* The VAT payable to Slovenia remains the same for the same net fee.
+* The amount paid to Airbnb decreases because Airbnb no longer adds supplier VAT.
+
+Example for a €15.07 net fee:
+
+| Situation                  | Paid to Airbnb | Paid to Slovenia |
+| -------------------------- | -------------: | ---------------: |
+| Before VAT-ID verification |         €18.39 |            €3.32 |
+| After VAT-ID verification  |         €15.07 |            €3.32 |
+
+Adding the VAT ID does not change previously issued invoices or historical VAT-ledger rows. Historical records should only be changed if Airbnb issues an official credit note or corrected invoice.
+
+Sources:
+
+* [FURS guidance for Airbnb and Booking hosts](https://www.fu.gov.si/poslovni_dogodki_podjetja/oglasujem_dejavnost_oddajanja_stanovanja_prek_airbnb_in_bookinga/)
+* [Airbnb VAT-ID guidance](https://www.airbnb.com/help/article/437)
+
+### eDavki submission setting
+
+The first worksheet contains a separate field named `NACIN`. Its values do not have the same meaning as `OBRAVNAVA`.
+
+For an ordinary on-time submission:
+
+```text
+First worksheet:
+NACIN = blank
+
+KIR rows:
+OBRAVNAVA = 1
+
+KPR rows:
+OBRAVNAVA = 1
+```
+
+Do not default the first-sheet `NACIN` field to `1`, because there it means `samoprijava`.
+
+Correct exporter defaults:
+
+```ts
+header.nacin = undefined
+kirRow.obravnava = 1
+kprRow.obravnava = 1
+```
+
+The original eDavki validation failure was caused by setting:
+
+```text
+NACIN = 1
+```
+
+while submitting ordinary KIR/KPR rows. Clearing `NACIN` allowed the workbook to submit successfully.
