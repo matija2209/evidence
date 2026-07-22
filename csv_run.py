@@ -25,7 +25,23 @@ def fix_csv(input_path, output_path):
                 pass
             return 0
 
-        dialect = csv.Sniffer().sniff(sample, delimiters=',;\t')
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=',;\t')
+        except csv.Error:
+            # Short files sometimes fail Sniffer even when the delimiter is obvious.
+            delimiter = max((",",";","\t"), key=sample.count)
+            dialect = type(
+                "FallbackDialect",
+                (csv.Dialect,),
+                {
+                    "delimiter": delimiter,
+                    "quotechar": '"',
+                    "doublequote": True,
+                    "skipinitialspace": False,
+                    "lineterminator": "\r\n",
+                    "quoting": csv.QUOTE_MINIMAL,
+                },
+            )
         reader = csv.reader(infile, dialect)
 
         rows = []
