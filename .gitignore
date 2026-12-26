@@ -1,4 +1,13 @@
-archive/*
-output/*
-__pycache__
-input/*
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+
+/archive/
+/input/
+/output/
+*.csv
+*.xlsx
+*.xlsm
+*.xls
+*.zip
