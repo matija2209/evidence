@@ -1,14 +1,14 @@
 # DDV-Evidenci
 
-Prepare monthly Slovenian KIR and KPR registers for an **atipični zavezanec**. The project generates a CSV and a ZIP for manual eDavki import.
+Prepare monthly Slovenian KIR and KPR registers for an **atipični zavezanec**. The project generates a CSV or an empty XML filing and packages it in a ZIP for manual eDavki import.
 
 ## Prepare a month in Codex
 
-Open this project in Codex and enter `$ddv-evidenci Prepare DDV-Evidenci for YYYY-MM`. Paste your invoice details and review the preview. After confirmation, the skill saves the CSV and ZIP in a new run directory under `output/`.
+Open this project in Codex and enter `$ddv-evidenci Prepare DDV-Evidenci for YYYY-MM`. Paste your invoice details and review the preview. After confirmation, the skill saves the filing and its ZIP in a new run directory under `output/`.
 
 The skill supports ordinary EU B2B service sales, EU reverse-charge service purchases including qualifying Booking.com and Airbnb fees, and empty months. See the [skill instructions](.agents/skills/ddv-evidenci/SKILL.md) and [input contract and FURS field mapping](.agents/skills/ddv-evidenci/references/export.md).
 
-In eDavki, select **Dokumenti → Uvoz → Uvoz evidenc**, choose the period and **CSV**, upload the ZIP, and check its processing status. [FURS submission instructions](https://edavki.durs.si/EdavkiPortal/OpenPortal/CommonPages/Opdynp/PageD.aspx?category=kirkpr)
+In eDavki, select **Dokumenti → Uvoz → Uvoz evidenc**, choose the period and the matching file type (**XML** for an empty XML filing or **CSV** for a CSV filing), upload the ZIP, and check its processing status. [FURS submission instructions](https://edavki.durs.si/EdavkiPortal/OpenPortal/CommonPages/Opdynp/PageD.aspx?category=kirkpr)
 
 ## Process an existing CSV
 

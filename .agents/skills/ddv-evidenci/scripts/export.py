@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a monthly FURS CSV and ZIP from confirmed atypical VAT entries."""
+"""Build a monthly FURS filing and ZIP from confirmed atypical VAT entries."""
 
 import argparse
 import calendar
@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 from zoneinfo import ZoneInfo
 
@@ -262,8 +263,31 @@ def render_csv(taxpayer, start, end, kir, kpr):
     return stream.getvalue().encode("utf-8")
 
 
-def make_preview(taxpayer, start, end, entries, kir_count, kpr_count, csv_bytes):
+def render_empty_xml(taxpayer, start, end):
+    namespace = "http://edavki.durs.si/Documents/Schemas/DDV_KIR_KPR_1.xsd"
+    ET.register_namespace("", namespace)
+    root = ET.Element(f"{{{namespace}}}DDV_KIR_KPR")
+    header = ET.SubElement(root, f"{{{namespace}}}Glava")
+    fields = {
+        "TaxPayerID": taxpayer,
+        "OBDOBJE_OD": start.isoformat(),
+        "OBDOBJE_DO": end.isoformat(),
+        "KIR": "false",
+        "KPR": "false",
+        "VRACILO": "false",
+        "ODBDELEZ": "false",
+        "INSPOS": "false",
+        "PREDLODO": "false",
+    }
+    for field, value in fields.items():
+        ET.SubElement(header, f"{{{namespace}}}{field}").text = value
+    ET.indent(root, space="  ")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n"
+
+
+def make_preview(taxpayer, start, end, entries, kir_count, kpr_count, filing_bytes, filing_format):
     summary = {
+        "format": filing_format,
         "from": start.isoformat(),
         "to": end.isoformat(),
         "taxpayer_last_four": taxpayer[-4:],
@@ -283,29 +307,30 @@ def make_preview(taxpayer, start, end, entries, kir_count, kpr_count, csv_bytes)
             }
             for entry in entries
         ],
-        "preview_token": hashlib.sha256(csv_bytes).hexdigest(),
+        "preview_token": hashlib.sha256(filing_bytes).hexdigest(),
     }
     return summary
 
 
-def export_files(directory, month, csv_bytes):
+def export_files(directory, month, filing_bytes, filing_format):
     directory = directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     label = f"ddv-evidenci-{month}"
     run = Path(tempfile.mkdtemp(prefix=f"{label}-", dir=directory))
-    csv_path = run / f"{label}.csv"
-    zip_path = run / f"{label}.zip"
+    filing_path = run / f"{label}.{filing_format}"
+    zip_label = f"{label}-xml" if filing_format == "xml" else label
+    zip_path = run / f"{zip_label}.zip"
     try:
-        csv_path.write_bytes(csv_bytes)
+        filing_path.write_bytes(filing_bytes)
         with ZipFile(zip_path, "w", compression=ZIP_DEFLATED) as archive:
-            archive.write(csv_path, arcname=csv_path.name)
+            archive.write(filing_path, arcname=filing_path.name)
         with ZipFile(zip_path) as archive:
-            if archive.namelist() != [csv_path.name] or archive.read(csv_path.name) != csv_bytes:
-                raise OSError("the ZIP does not contain the generated CSV")
+            if archive.namelist() != [filing_path.name] or archive.read(filing_path.name) != filing_bytes:
+                raise OSError("the ZIP does not contain the generated filing")
     except BaseException:
         shutil.rmtree(run, ignore_errors=True)
         raise
-    return {"csv": str(csv_path), "zip": str(zip_path)}
+    return {filing_format: str(filing_path), "zip": str(zip_path)}
 
 
 def unique_json_object(members):
@@ -319,6 +344,8 @@ def unique_json_object(members):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--format", choices=("csv", "xml"), default="csv",
+                        help="XML is supported for empty filings")
     parser.add_argument("--out-dir", type=Path, default=Path("output"))
     parser.add_argument("--write", metavar="PREVIEW_TOKEN", help="export the previously confirmed preview")
     args = parser.parse_args()
@@ -327,13 +354,20 @@ def main():
         payload = json.load(sys.stdin, object_pairs_hook=unique_json_object)
         taxpayer, start, end, entries = read_filing(payload, today)
         kir, kpr = build_registers(start, entries)
-        csv_bytes = render_csv(taxpayer, start, end, kir, kpr)
-        preview = make_preview(taxpayer, start, end, entries, len(kir), len(kpr), csv_bytes)
+        if args.format == "xml":
+            if entries:
+                raise ValueError("XML export is only supported for empty filings")
+            filing_bytes = render_empty_xml(taxpayer, start, end)
+        else:
+            filing_bytes = render_csv(taxpayer, start, end, kir, kpr)
+        preview = make_preview(
+            taxpayer, start, end, entries, len(kir), len(kpr), filing_bytes, args.format,
+        )
         result = preview
         if args.write is not None:
             if args.write != preview["preview_token"]:
                 raise ValueError("input changed after preview; preview it again before exporting")
-            result = export_files(args.out_dir, payload["month"], csv_bytes)
+            result = export_files(args.out_dir, payload["month"], filing_bytes, args.format)
         print(json.dumps(result, ensure_ascii=False))
     except (ValueError, OSError) as error:
         print(f"DDV-Evidenci: {error}", file=sys.stderr)

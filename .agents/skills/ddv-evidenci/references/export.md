@@ -38,12 +38,14 @@ All dates are ISO strings. Amounts, VAT IDs, invoice numbers, and tax numbers ar
 
 ## Preview and export
 
-Use Python 3.10 or later. Resolve `scripts/export.py` relative to the installed skill directory. The examples below run from the project root. Pass the JSON on stdin using a structured input mechanism or a quoted heredoc with a delimiter that cannot occur on a line of the serialized JSON. Keep the confirmation token from stdout to pass with `--write`. Omit the token from the preview shown to the user. For the write command, pass the same payload. Any change to the serialized CSV requires a new token and user confirmation. Preview creates no files. The write command returns both absolute output paths. Each write creates a fresh directory, so reruns preserve earlier exports.
+Use Python 3.10 or later. Resolve `scripts/export.py` relative to the installed skill directory. The examples below run from the project root. Pass the JSON on stdin using a structured input mechanism or a quoted heredoc with a delimiter that cannot occur on a line of the serialized JSON. Keep the confirmation token from stdout to pass with `--write`. Omit the token from the preview shown to the user. For the write command, pass the same payload. Any change to the serialized filing or output format requires a new token and user confirmation. Preview creates no files. The write command returns both absolute output paths. Each write creates a fresh directory, so reruns preserve earlier exports.
 
 ```sh
 python3 .agents/skills/ddv-evidenci/scripts/export.py < input/filing.json
 python3 .agents/skills/ddv-evidenci/scripts/export.py --write TOKEN < input/filing.json
 ```
+
+For a confirmed empty month, add `--format xml` to both commands. The ZIP contains one XML file with a Glava header and both register flags set to false. In eDavki, open **Dokumenti → Uvoz → Uvoz evidenc**, select **XML**, and use **Izbira zip datoteke**.
 
 ## Register mapping
 

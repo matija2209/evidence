@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 
@@ -164,6 +165,39 @@ class ExportTest(unittest.TestCase):
         second, _ = self.write(payload, preview)
         self.assertNotEqual(first["zip"], second["zip"])
         self.assertTrue(first["zip"].exists())
+
+    def test_empty_xml_filing_and_format_confirmation(self):
+        payload = dict(FILING, month="2026-11", entries=[], confirm_empty=True)
+        invalid = self.run_exporter(FILING, "--format", "xml")
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIn("only supported for empty filings", invalid.stderr)
+        preview = self.run_exporter(payload, "--format", "xml")
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        details = json.loads(preview.stdout)
+        self.assertEqual(details["format"], "xml")
+        mismatched = self.run_exporter(payload, "--write", details["preview_token"])
+        self.assertEqual(mismatched.returncode, 2)
+        self.assertFalse(self.destination.exists())
+
+        result = self.run_exporter(payload, "--format", "xml", "--write", details["preview_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        paths = {key: Path(path) for key, path in json.loads(result.stdout).items()}
+        data = paths["xml"].read_bytes()
+        with ZipFile(paths["zip"]) as archive:
+            self.assertEqual(archive.namelist(), [paths["xml"].name])
+            self.assertEqual(archive.read(paths["xml"].name), data)
+        root = ET.fromstring(data)
+        self.assertEqual(root.tag, "{http://edavki.durs.si/Documents/Schemas/DDV_KIR_KPR_1.xsd}DDV_KIR_KPR")
+        [header] = root
+        self.assertTrue(header.tag.endswith("}Glava"))
+        self.assertEqual(
+            {element.tag.rsplit("}", 1)[-1]: element.text for element in header},
+            {
+                "TaxPayerID": "12345678", "OBDOBJE_OD": "2026-11-01", "OBDOBJE_DO": "2026-11-30",
+                "KIR": "false", "KPR": "false", "VRACILO": "false", "ODBDELEZ": "false",
+                "INSPOS": "false", "PREDLODO": "false",
+            },
+        )
 
     def test_different_suppliers_can_share_document_number(self):
         belgian_purchase = dict(PURCHASE, vat_id="BE0123456789")
