@@ -77,8 +77,16 @@ def fix_csv(input_path, output_path):
     return len(rows)
 
 
+import sys
+
 def main():
-    csv_files = glob.glob(os.path.join(FOLDER, "*.csv"))
+    if len(sys.argv) > 1:
+        csv_files = [p for arg in sys.argv[1:] for p in glob.glob(arg)]
+    else:
+        csv_files = glob.glob(os.path.join(FOLDER, "*.csv"))
+        if not csv_files:
+            csv_files = glob.glob(os.path.join(FOLDER, "input", "evidence-2026-07-full*.csv")) or glob.glob(os.path.join(FOLDER, "input", "*.csv"))
+
     timestamp_suffix = datetime.now().strftime("%Y%m%d-%H%M%S")
     output_folder = os.path.join(FOLDER, "output")
 
